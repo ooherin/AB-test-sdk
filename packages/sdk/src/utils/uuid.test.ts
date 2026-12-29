@@ -4,12 +4,12 @@ import { createUuid } from './uuid.js';
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-function stubRandomBytes(getByte: (index: number) => number): void {
+const stubRandomBytes = (getByte: (index: number) => number): void => {
   vi.stubGlobal('crypto', {
     getRandomValues: (bytes: Uint8Array) =>
       bytes.map((_byte, index) => getByte(index)),
   });
-}
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
