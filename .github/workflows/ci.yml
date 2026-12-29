@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: for app in api dashboard demo; do cp "apps/$app/.env.example" "apps/$app/.env"; done
+      - run: pnpm check
+      - run: pnpm db:up
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
