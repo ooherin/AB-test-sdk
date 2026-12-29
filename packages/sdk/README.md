@@ -121,7 +121,7 @@ abTest.trackExposure('reserve-button-copy');
 abTest.trackConversion('reservation_completed');
 ```
 
-`trackExposure`는 `getVariant`로 그룹을 받은 실험만 기록한다. 이벤트는 10개가 쌓이거나 1초가 지나거나 페이지를 떠날 때 자동으로 보낸다.
+`trackExposure`는 `getVariant`로 그룹을 받은 실험만 기록한다. 이벤트는 1초 동안 모아서 보내고, 페이지를 떠날 때는 바로 보낸다.
 
 ## 실패했을 때
 
