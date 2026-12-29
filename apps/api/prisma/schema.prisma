@@ -6,3 +6,53 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum ExperimentStatus {
+  DRAFT
+  RUNNING
+  ENDED
+}
+
+model Experiment {
+  id               Int              @id @default(autoincrement())
+  key              String           @unique
+  name             String
+  status           ExperimentStatus @default(DRAFT)
+  conversionAction String
+  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
+  variants         Variant[]
+  assignments      Assignment[]
+}
+
+model Variant {
+  id           Int          @id @default(autoincrement())
+  experimentId Int
+  key          String
+  weight       Int          @default(1)
+  experiment   Experiment   @relation(fields: [experimentId], references: [id])
+  assignments  Assignment[]
+
+  @@unique([experimentId, key])
+}
+
+model Assignment {
+  visitorId    String     @db.Uuid
+  experimentId Int
+  variantId    Int
+  assignedAt   DateTime   @default(now()) @db.Timestamptz(3)
+  exposedAt    DateTime?  @db.Timestamptz(3)
+  experiment   Experiment @relation(fields: [experimentId], references: [id])
+  variant      Variant    @relation(fields: [variantId], references: [id])
+
+  @@id([visitorId, experimentId])
+  @@index([variantId])
+}
+
+model Conversion {
+  eventId    String   @id @db.Uuid
+  visitorId  String   @db.Uuid
+  name       String
+  occurredAt DateTime @db.Timestamptz(3)
+
+  @@index([visitorId, name])
+}
