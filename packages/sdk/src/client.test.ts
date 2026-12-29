@@ -65,12 +65,12 @@ const getSentEvents = () => {
   return getSentRequests('/events').map(({ body }) => body.events ?? []);
 };
 
-function setVisibility(state: DocumentVisibilityState): void {
+const setVisibility = (state: DocumentVisibilityState): void => {
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
   document.dispatchEvent(new Event('visibilitychange'));
-}
+};
 
-async function waitForFlush(): Promise<void> {
+const waitForFlush = async (): Promise<void> => {
   await vi.advanceTimersByTimeAsync(1000);
 };
 

@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { createABTest } from './index.js';
-import { ABTestProvider, useExperiment } from './react.js';
+import { ABTestProvider, useExperiment } from './react/index.js';
 
 const BROWSER_GLOBALS = [
   'window',
@@ -11,7 +11,7 @@ const BROWSER_GLOBALS = [
   'sessionStorage',
 ];
 
-function watchBrowserGlobals(): string[] {
+const watchBrowserGlobals = (): string[] => {
   const accessed: string[] = [];
   const originals = BROWSER_GLOBALS.map(
     (name) =>
@@ -35,7 +35,7 @@ function watchBrowserGlobals(): string[] {
   });
 
   return accessed;
-}
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -70,11 +70,11 @@ test('서버에서도 공개한 메서드만 클라이언트에 담는다', () =
 });
 
 test('서버에서 렌더링하면 로딩 상태를 그린다', () => {
-  function Experiment() {
+  const Experiment = () => {
     const { variantKey, isLoading } = useExperiment('button');
 
     return `${variantKey}/${isLoading}`;
-  }
+  };
 
   const client = createABTest({ apiUrl: 'http://api.test' });
   const html = renderToString(
