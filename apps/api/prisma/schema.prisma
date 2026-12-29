@@ -6,3 +6,66 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum ExperimentStatus {
+  DRAFT
+  RUNNING
+  PAUSED
+  ENDED
+}
+
+model Experiment {
+  id               Int              @id @default(autoincrement())
+  key              String           @unique
+  name             String
+  hypothesis       String
+  status           ExperimentStatus @default(DRAFT)
+  trafficRatio     Int
+  conversionAction String?
+  targetSampleSize Int?
+  winnerVariantId  Int?             @unique
+  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
+  startedAt        DateTime?        @db.Timestamptz(3)
+  endedAt          DateTime?        @db.Timestamptz(3)
+  variants         Variant[]        @relation("ExperimentVariants")
+  winnerVariant    Variant?         @relation("WinnerVariant", fields: [winnerVariantId], references: [id])
+  assignments      Assignment[]
+}
+
+model Variant {
+  id            Int          @id @default(autoincrement())
+  experimentId  Int
+  key           String
+  name          String
+  isControl     Boolean      @default(false)
+  weight        Int
+  experiment    Experiment   @relation("ExperimentVariants", fields: [experimentId], references: [id])
+  wonExperiment Experiment?  @relation("WinnerVariant")
+  assignments   Assignment[]
+
+  @@unique([experimentId, key])
+}
+
+model Assignment {
+  visitorId          String     @db.Uuid
+  experimentId       Int
+  variantId          Int
+  assignedAt         DateTime   @default(now()) @db.Timestamptz(3)
+  exposedAt          DateTime?  @db.Timestamptz(3)
+  exposureReceivedAt DateTime?  @db.Timestamptz(3)
+  experiment         Experiment @relation(fields: [experimentId], references: [id])
+  variant            Variant    @relation(fields: [variantId], references: [id])
+
+  @@id([visitorId, experimentId])
+  @@index([variantId])
+}
+
+model Conversion {
+  eventId    String   @id @db.Uuid
+  visitorId  String   @db.Uuid
+  name       String
+  occurredAt DateTime @db.Timestamptz(3)
+  receivedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([visitorId, name])
+}
