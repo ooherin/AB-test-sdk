@@ -1,8 +1,8 @@
 export const EXPERIMENT_STATUSES = [
-  'draft',
-  'running',
-  'paused',
-  'completed',
+  'DRAFT',
+  'RUNNING',
+  'PAUSED',
+  'ENDED',
 ] as const;
 
 export type ExperimentStatus = (typeof EXPERIMENT_STATUSES)[number];
@@ -12,7 +12,7 @@ export type Variant = {
   name: string;
   isControl: boolean;
   /** 참여자 중 이 그룹에 배정할 비율. 만분율 정수이며 3334는 33.34%다. */
-  ratio: number;
+  weight: number;
 };
 
 export type CreateExperimentRequest = {
@@ -21,7 +21,7 @@ export type CreateExperimentRequest = {
   hypothesis: string;
   /** 전체 방문자 중 실험에 참여할 비율. 만분율 정수이며 5000은 50%다. */
   trafficRatio: number;
-  goalEventName: string | null;
+  conversionAction: string | null;
   targetSampleSize: number | null;
   variants: Variant[];
 };
@@ -38,12 +38,12 @@ export type ExperimentListQuery = {
 };
 
 export type Experiment = CreateExperimentRequest & {
-  id: string;
+  id: number;
   status: ExperimentStatus;
   winnerVariantKey: string | null;
   createdAt: string;
   startedAt: string | null;
-  completedAt: string | null;
+  endedAt: string | null;
 };
 
 export type ExperimentListItem = Pick<

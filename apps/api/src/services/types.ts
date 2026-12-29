@@ -16,18 +16,18 @@ export type ExperimentService = {
 
   createExperiment(input: CreateExperimentRequest): Promise<Experiment>;
 
-  getExperiment(id: string): Promise<Experiment>;
+  getExperiment(id: number): Promise<Experiment>;
 
   updateExperiment(
-    id: string,
+    id: number,
     changes: UpdateExperimentRequest,
   ): Promise<Experiment>;
 
-  startExperiment(id: string): Promise<Experiment>;
+  startExperiment(id: number): Promise<Experiment>;
 
-  pauseExperiment(id: string): Promise<Experiment>;
+  pauseExperiment(id: number): Promise<Experiment>;
 
-  completeExperiment(id: string, winnerVariantKey: string): Promise<Experiment>;
+  completeExperiment(id: number, winnerVariantKey: string): Promise<Experiment>;
 };
 
 export type AssignmentService = {
@@ -39,5 +39,5 @@ export type EventService = {
 };
 
 export type ResultService = {
-  getResults(experimentId: string): Promise<ExperimentResultsResponse>;
+  getResults(experimentId: number): Promise<ExperimentResultsResponse>;
 };
