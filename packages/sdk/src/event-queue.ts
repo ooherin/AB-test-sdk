@@ -13,7 +13,6 @@ export type EventQueue = {
   flushOnPageHide(): void;
 };
 
-const BATCH_SIZE = 10;
 const FLUSH_DELAY_MS = 1000;
 const MAX_RETRIES = 3;
 const RETRY_BASE_DELAY_MS = 1000;
@@ -69,8 +68,8 @@ export const createEventQueue = (options: {
     );
   };
 
-  const sendNextBatch = async (): Promise<void> => {
-    const batch = waiting.splice(0, BATCH_SIZE);
+  const sendWaiting = async (): Promise<void> => {
+    const batch = waiting.splice(0);
     const { shouldRetry } = await postEvents(batch);
     if (shouldRetry) scheduleRetry(batch);
   };
@@ -85,7 +84,7 @@ export const createEventQueue = (options: {
     while (waiting.length > 0) {
       const retryDelay = retryAt - performance.now();
       if (retryDelay > 0) await waitForRetry(retryDelay);
-      else await sendNextBatch();
+      else await sendWaiting();
     }
     flushing = null;
   };
@@ -110,17 +109,16 @@ export const createEventQueue = (options: {
 
   const add = (event: ABTestEvent): void => {
     waiting.push({ event, failureCount: 0 });
-    if (waiting.length >= BATCH_SIZE) void flush();
-    else scheduleFlush();
+    scheduleFlush();
   };
 
   const flushOnPageHide = (): void => {
     cancelFlushTimer();
-    while (waiting.length > 0) {
-      void sendNextBatch().then(() => {
-        if (waiting.length > 0) scheduleFlush();
-      });
-    }
+    if (waiting.length === 0) return;
+
+    void sendWaiting().then(() => {
+      if (waiting.length > 0) scheduleFlush();
+    });
   };
 
   return { add, flush, flushOnPageHide };

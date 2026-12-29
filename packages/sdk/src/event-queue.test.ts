@@ -23,10 +23,6 @@ const createEvent = (eventId: string): ABTestEvent => {
   };
 };
 
-const createEventIds = (count: number): string[] => {
-  return Array.from({ length: count }, (_, index) => `event-${index}`);
-};
-
 const getSentEventIds = (): string[][] => {
   return requests.map(({ eventIds }) => eventIds);
 };
@@ -154,22 +150,16 @@ test('재시도에 섞인 새 이벤트도 첫 전송부터 세 번까지 재시
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test('재시도를 기다리는 동안 10개가 쌓여도 간격을 지키고 10개씩 보낸다', async () => {
+test('재시도를 기다리는 동안 새 이벤트가 쌓여도 간격을 지키고 함께 보낸다', async () => {
   addEvents('old');
   void queue.flush();
   await respond(0, 503);
-  const eventIds = createEventIds(10);
-  addEvents(...eventIds);
+  addEvents('a', 'b');
   await vi.advanceTimersByTimeAsync(999);
   expect(requests).toHaveLength(1);
 
   await vi.advanceTimersByTimeAsync(1);
-  await respond(1, 202);
-  expect(getSentEventIds()).toEqual([
-    ['old'],
-    ['old', ...eventIds.slice(0, 9)],
-    eventIds.slice(9),
-  ]);
+  expect(getSentEventIds()).toEqual([['old'], ['old', 'a', 'b']]);
 });
 
 test('전송 중에 페이지가 숨겨지면 아직 보내지 않은 이벤트만 보낸다', async () => {
@@ -187,19 +177,11 @@ test('전송 중에 페이지가 숨겨지면 아직 보내지 않은 이벤트�
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test('페이지가 숨겨지면 10개가 넘는 이벤트를 나눠서 바로 보낸다', () => {
-  const eventIds = createEventIds(25);
-  addEvents('sending');
-  void queue.flush();
-  addEvents(...eventIds);
+test('페이지가 숨겨지면 쌓인 이벤트를 한 번에 바로 보낸다', () => {
+  addEvents('a', 'b', 'c');
   queue.flushOnPageHide();
 
-  expect(getSentEventIds()).toEqual([
-    ['sending'],
-    eventIds.slice(0, 10),
-    eventIds.slice(10, 20),
-    eventIds.slice(20),
-  ]);
+  expect(getSentEventIds()).toEqual([['a', 'b', 'c']]);
 });
 
 test('숨김 전송이 성공해도 그 뒤에 추가된 이벤트는 1초를 모아서 보낸다', async () => {
@@ -249,7 +231,7 @@ test('숨김 전송이 실패한 뒤 새 이벤트가 쌓여도 재시도 간격
   addEvents('hidden');
   queue.flushOnPageHide();
   await respond(0, 503);
-  addEvents(...createEventIds(10));
+  addEvents('a', 'b');
   await vi.advanceTimersByTimeAsync(999);
   expect(requests).toHaveLength(1);
 
