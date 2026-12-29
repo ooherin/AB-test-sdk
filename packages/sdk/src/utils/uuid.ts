@@ -1,4 +1,4 @@
-export function createUuid(): string {
+export const createUuid = (): string => {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
 
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -18,4 +18,4 @@ export function createUuid(): string {
     hex.slice(16, 20),
     hex.slice(20),
   ].join('-');
-}
+};

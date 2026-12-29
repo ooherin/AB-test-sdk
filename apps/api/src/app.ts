@@ -7,7 +7,10 @@ type AppOptions = {
   checkDatabase: () => Promise<unknown>;
 };
 
-export function createApp({ corsOrigins, checkDatabase }: AppOptions): Express {
+export const createApp = ({
+  corsOrigins,
+  checkDatabase,
+}: AppOptions): Express => {
   const app = express();
 
   app.use(cors({ origin: corsOrigins }));
@@ -26,4 +29,4 @@ export function createApp({ corsOrigins, checkDatabase }: AppOptions): Express {
   });
 
   return app;
-}
+};

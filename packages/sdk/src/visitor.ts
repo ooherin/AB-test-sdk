@@ -1,8 +1,8 @@
-import { createUuid } from './uuid.js';
+import { createUuid } from './utils/uuid.js';
 
 const STORAGE_KEY = 'ab-test:visitor-id';
 
-export function loadVisitorId(): string {
+export const loadVisitorId = (): string => {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored) return stored;
@@ -14,8 +14,8 @@ export function loadVisitorId(): string {
   try {
     window.localStorage.setItem(STORAGE_KEY, visitorId);
   } catch {
-    return visitorId;
+    // 저장할 수 없으면 이번 방문에서만 쓴다
   }
 
   return visitorId;
-}
+};
