@@ -1,12 +1,21 @@
-import { postJson } from './request.js';
+import { postJson } from './utils/request.js';
 
-function findVariantKey(body: unknown, experimentKey: string): string | null {
-  const { assignments } = body as { assignments: unknown[] };
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null;
+};
 
-  const assignment = assignments.find(
-    (item) =>
-      (item as { experimentKey?: unknown }).experimentKey === experimentKey,
-  ) as { variantKey?: unknown } | undefined;
+const findVariantKey = (
+  body: unknown,
+  experimentKey: string,
+): string | null => {
+  if (!isRecord(body) || !Array.isArray(body.assignments)) {
+    throw new Error('할당 응답의 형식이 올바르지 않습니다.');
+  }
+
+  const assignments: unknown[] = body.assignments;
+  const assignment = assignments
+    .filter(isRecord)
+    .find((item) => item.experimentKey === experimentKey);
 
   const variantKey = assignment?.variantKey;
   if (variantKey !== null && typeof variantKey !== 'string') {
@@ -14,14 +23,14 @@ function findVariantKey(body: unknown, experimentKey: string): string | null {
   }
 
   return variantKey;
-}
+};
 
-export function requestVariant(options: {
+export const requestVariant = (options: {
   apiUrl: string;
   timeoutMs: number;
   visitorId: string;
   experimentKey: string;
-}): Promise<string | null> {
+}): Promise<string | null> => {
   const { apiUrl, timeoutMs, visitorId, experimentKey } = options;
 
   return postJson(
@@ -36,4 +45,4 @@ export function requestVariant(options: {
       return findVariantKey(await response.json(), experimentKey);
     },
   );
-}
+};

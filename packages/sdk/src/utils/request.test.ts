@@ -4,7 +4,7 @@ import { postJson } from './request.js';
 const URL = 'http://api.test/events';
 const fetchMock = vi.fn<typeof fetch>();
 
-function respondWithUnfinishedBody(signal: AbortSignal): Response {
+const respondWithUnfinishedBody = (signal: AbortSignal): Response => {
   return new Response(
     new ReadableStream({
       start(controller) {
@@ -13,7 +13,7 @@ function respondWithUnfinishedBody(signal: AbortSignal): Response {
       },
     }),
   );
-}
+};
 
 beforeEach(() => {
   vi.useFakeTimers();

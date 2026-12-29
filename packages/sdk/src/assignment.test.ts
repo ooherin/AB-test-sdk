@@ -3,14 +3,14 @@ import { requestVariant } from './assignment.js';
 
 const fetchMock = vi.fn<typeof fetch>();
 
-function requestButtonVariant(): Promise<string | null> {
+const requestButtonVariant = (): Promise<string | null> => {
   return requestVariant({
     apiUrl: 'http://api.test',
     timeoutMs: 1000,
     visitorId: 'visitor',
     experimentKey: 'button',
   });
-}
+};
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);

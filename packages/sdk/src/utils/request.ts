@@ -1,9 +1,9 @@
-export async function postJson<Result>(
+export const postJson = async <Result>(
   url: string,
   body: unknown,
   options: { timeoutMs: number; keepalive?: boolean },
   readResponse: (response: Response) => Result | Promise<Result>,
-): Promise<Result> {
+): Promise<Result> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs);
 
@@ -20,4 +20,4 @@ export async function postJson<Result>(
   } finally {
     clearTimeout(timer);
   }
-}
+};
