@@ -10,7 +10,19 @@ const requestHealth = async (
   checkDatabase: () => Promise<unknown>,
   origin = ALLOWED_ORIGIN,
 ): Promise<Response> => {
-  const app = createApp({ corsOrigins: [ALLOWED_ORIGIN], checkDatabase });
+  const app = createApp({
+    corsOrigins: [ALLOWED_ORIGIN],
+    checkDatabase,
+    experimentService: {
+      listExperiments: vi.fn(),
+      createExperiment: vi.fn(),
+      getExperiment: vi.fn(),
+      updateExperiment: vi.fn(),
+      startExperiment: vi.fn(),
+      pauseExperiment: vi.fn(),
+      completeExperiment: vi.fn(),
+    },
+  });
   const listening = await new Promise<Server>((resolve) => {
     const started = app.listen(0, () => resolve(started));
   });

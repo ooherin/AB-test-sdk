@@ -1,10 +1,12 @@
 import { createApp } from './app.js';
 import { env } from './env.js';
 import { prisma } from './prisma.js';
+import { experimentService } from './services/experiment-service.js';
 
 const app = createApp({
   corsOrigins: env.corsOrigins,
   checkDatabase: () => prisma.$queryRaw`SELECT 1`,
+  experimentService,
 });
 
 app.listen(env.port, (error) => {
