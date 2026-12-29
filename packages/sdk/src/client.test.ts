@@ -28,20 +28,20 @@ const UUID_PATTERN =
 
 const fetchMock = vi.fn<typeof fetch>();
 
-function createClient(options?: Partial<ABTestClientOptions>): ABTestClient {
+const createClient = (options?: Partial<ABTestClientOptions>): ABTestClient => {
   return createABTest({ apiUrl: API_URL, ...options });
-}
+};
 
-function respondWithVariant(variantKey: string | null): Response {
+const respondWithVariant = (variantKey: string | null): Response => {
   return Response.json({
     assignments: [{ experimentKey: 'button', variantKey }],
   });
-}
+};
 
-function mockApi(options: {
+const mockApi = (options: {
   variantKey?: string | null;
   respondToEvents?: () => Response | Promise<Response>;
-}): void {
+}): void => {
   fetchMock.mockImplementation(async (url) => {
     if (String(url).endsWith('/assignments')) {
       return respondWithVariant(options.variantKey ?? null);
@@ -49,9 +49,9 @@ function mockApi(options: {
 
     return options.respondToEvents?.() ?? new Response(null, { status: 202 });
   });
-}
+};
 
-function getSentRequests(path: string): SentRequest[] {
+const getSentRequests = (path: string): SentRequest[] => {
   return fetchMock.mock.calls
     .filter(([url]) => String(url).endsWith(path))
     .map(([url, init]) => ({
@@ -59,15 +59,15 @@ function getSentRequests(path: string): SentRequest[] {
       keepalive: init?.keepalive,
       body: JSON.parse(String(init?.body)),
     }));
-}
+};
 
-function getSentEvents() {
+const getSentEvents = () => {
   return getSentRequests('/events').map(({ body }) => body.events ?? []);
-}
+};
 
-async function waitForFlush(): Promise<void> {
+const waitForFlush = async (): Promise<void> => {
   await vi.advanceTimersByTimeAsync(1000);
-}
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
