@@ -1,5 +1,4 @@
 import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createApp } from './app.js';
 
@@ -7,19 +6,24 @@ const ALLOWED_ORIGIN = 'http://localhost:3100';
 
 let server: Server | undefined;
 
-async function requestHealth(
+const requestHealth = async (
   checkDatabase: () => Promise<unknown>,
   origin = ALLOWED_ORIGIN,
-): Promise<Response> {
+): Promise<Response> => {
   const app = createApp({ corsOrigins: [ALLOWED_ORIGIN], checkDatabase });
   const listening = await new Promise<Server>((resolve) => {
     const started = app.listen(0, () => resolve(started));
   });
   server = listening;
-  const { port } = listening.address() as AddressInfo;
+  const address = listening.address();
+  if (address === null || typeof address === 'string') {
+    throw new Error('서버의 포트를 확인할 수 없습니다.');
+  }
 
-  return fetch(`http://localhost:${port}/health`, { headers: { origin } });
-}
+  return fetch(`http://localhost:${address.port}/health`, {
+    headers: { origin },
+  });
+};
 
 afterEach(() => {
   server?.close();
