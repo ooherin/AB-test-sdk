@@ -65,6 +65,11 @@ const getSentEvents = () => {
   return getSentRequests('/events').map(({ body }) => body.events ?? []);
 };
 
+const setVisibility = (state: DocumentVisibilityState): void => {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+
 const waitForFlush = async (): Promise<void> => {
   await vi.advanceTimersByTimeAsync(1000);
 };
@@ -302,4 +307,145 @@ test('공개한 메서드만 클라이언트에 담는다', () => {
     'trackConversion',
     'trackExposure',
   ]);
+});
+
+test('이벤트가 쌓인 지 1초가 지나면 보낸다', async () => {
+  const client = createClient();
+  client.trackConversion('a');
+  await vi.advanceTimersByTimeAsync(500);
+  client.trackConversion('b');
+  await vi.advanceTimersByTimeAsync(499);
+  expect(getSentEvents()).toEqual([]);
+
+  await vi.advanceTimersByTimeAsync(1);
+  expect(getSentEvents().map((events) => events.length)).toEqual([2]);
+});
+
+test('전송하는 동안 쌓인 이벤트는 앞선 전송이 끝난 뒤에 보낸다', async () => {
+  let respond: (response: Response) => void = () => {};
+  const response = new Promise<Response>((resolve) => {
+    respond = resolve;
+  });
+  mockApi({ respondToEvents: () => response });
+  const client = createClient();
+  client.trackConversion('a');
+  await waitForFlush();
+  client.trackConversion('b');
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(getSentEvents()).toHaveLength(1);
+
+  respond(new Response(null, { status: 202 }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(
+    getSentEvents().map((events) => events.map(({ name }) => name)),
+  ).toEqual([['a'], ['b']]);
+});
+
+test.each([
+  ['네트워크 오류', () => Promise.reject(new TypeError('실패'))],
+  ['429 응답', () => new Response(null, { status: 429 })],
+  ['503 응답', () => new Response(null, { status: 503 })],
+])(
+  '%s이면 간격을 늘리며 같은 eventId로 세 번까지 재시도한다',
+  async (_name, respondToEvents) => {
+    mockApi({ respondToEvents });
+    const client = createClient();
+    client.trackConversion('a');
+    await waitForFlush();
+
+    await vi.advanceTimersByTimeAsync(999);
+    expect(getSentEvents()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(getSentEvents()).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(getSentEvents()).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(getSentEvents()).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(getSentEvents()).toHaveLength(4);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    const eventIds = getSentEvents().map(([event]) => event?.eventId);
+    expect(eventIds).toHaveLength(4);
+    expect(new Set(eventIds).size).toBe(1);
+  },
+);
+
+test('429가 아닌 4xx 응답을 받은 이벤트는 버린다', async () => {
+  mockApi({ respondToEvents: () => new Response(null, { status: 400 }) });
+  const client = createClient();
+  client.trackConversion('a');
+  await waitForFlush();
+  await vi.advanceTimersByTimeAsync(60_000);
+
+  expect(getSentEvents()).toHaveLength(1);
+});
+
+test('응답이 없는 이벤트 요청은 10초 뒤 취소하고 재시도한다', async () => {
+  fetchMock.mockImplementationOnce(
+    (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(new Error('취소됨')),
+        );
+      }),
+  );
+  const client = createClient();
+  client.trackConversion('a');
+  await waitForFlush();
+  await vi.advanceTimersByTimeAsync(11_000);
+
+  expect(getSentEvents()).toHaveLength(2);
+});
+
+test('페이지가 숨겨지면 쌓인 이벤트를 keepalive로 바로 한 번 보낸다', () => {
+  const client = createClient();
+  client.trackConversion('a');
+  setVisibility('hidden');
+  window.dispatchEvent(new Event('pagehide'));
+
+  const requests = getSentRequests('/events');
+  expect(requests).toHaveLength(1);
+  expect(requests[0]?.keepalive).toBe(true);
+});
+
+test('pagehide만 발생해도 쌓인 이벤트를 보낸다', () => {
+  createClient().trackConversion('a');
+  window.dispatchEvent(new Event('pagehide'));
+
+  expect(getSentEvents()).toHaveLength(1);
+});
+
+test('페이지가 다시 보일 때는 바로 보내지 않는다', () => {
+  createClient().trackConversion('a');
+  setVisibility('visible');
+
+  expect(getSentEvents()).toEqual([]);
+});
+
+test('재시도를 기다리던 이벤트도 페이지가 숨겨지면 바로 보낸다', async () => {
+  mockApi({ respondToEvents: () => new Response(null, { status: 503 }) });
+  const client = createClient();
+  client.trackConversion('a');
+  await waitForFlush();
+  await vi.advanceTimersByTimeAsync(100);
+  mockApi({});
+  setVisibility('hidden');
+  await vi.advanceTimersByTimeAsync(60_000);
+
+  const eventIds = getSentEvents().map(([event]) => event?.eventId);
+  expect(eventIds).toHaveLength(2);
+  expect(new Set(eventIds).size).toBe(1);
+});
+
+test('숨겨질 때 보낸 이벤트가 실패하면 나중에 재시도한다', async () => {
+  mockApi({ respondToEvents: () => new Response(null, { status: 503 }) });
+  createClient().trackConversion('a');
+  setVisibility('hidden');
+  mockApi({});
+  await vi.advanceTimersByTimeAsync(1000);
+
+  const eventIds = getSentEvents().map(([event]) => event?.eventId);
+  expect(eventIds).toHaveLength(2);
+  expect(new Set(eventIds).size).toBe(1);
 });

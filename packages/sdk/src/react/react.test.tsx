@@ -6,7 +6,7 @@ import {
   renderHook,
   screen,
 } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { StrictMode, type ReactNode } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -268,6 +268,165 @@ test('언마운트하면 관찰을 정리한다', async () => {
 
   unmount();
   expect(FakeIntersectionObserver.active.size).toBe(0);
+});
+
+test('client가 바뀌면 이전 관찰을 정리하고 새 client로 다시 요청한다', async () => {
+  const previous = createFakeClient();
+  const next = createFakeClient();
+  const { rerender } = render(
+    <ABTestProvider client={previous.client}>
+      <Experiment />
+    </ABTestProvider>,
+  );
+  await previous.assign('button', 'a');
+  expect(FakeIntersectionObserver.active.size).toBe(1);
+
+  rerender(
+    <ABTestProvider client={next.client}>
+      <Experiment />
+    </ABTestProvider>,
+  );
+  expect(getState()).toBe('로딩');
+  expect(FakeIntersectionObserver.active.size).toBe(0);
+  expect(next.client.getVariant.mock.calls).toEqual([['button']]);
+
+  await next.assign('button', 'b');
+  showElement(screen.getByRole('button'), 1);
+  expect(getState()).toBe('b');
+  expect(previous.client.trackExposure).not.toHaveBeenCalled();
+  expect(next.client.trackExposure.mock.calls).toEqual([['button']]);
+});
+
+test('client가 바뀌면 이전 client의 늦은 응답을 무시한다', async () => {
+  const previous = createFakeClient();
+  const next = createFakeClient();
+  const { rerender } = render(
+    <ABTestProvider client={previous.client}>
+      <Experiment />
+    </ABTestProvider>,
+  );
+  rerender(
+    <ABTestProvider client={next.client}>
+      <Experiment />
+    </ABTestProvider>,
+  );
+  await previous.assign('button', 'a');
+  expect(getState()).toBe('로딩');
+
+  await next.assign('button', 'b');
+  expect(getState()).toBe('b');
+});
+
+test('exposureRef는 할당이 끝나거나 실험 키와 client가 바뀌어도 참조가 같다', async () => {
+  const previous = createFakeClient();
+  const next = createFakeClient();
+  let client: ABTestClient = previous.client;
+  const { result, rerender } = renderHook(
+    ({ experimentKey }) => useExperiment(experimentKey),
+    {
+      initialProps: { experimentKey: 'old' },
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <ABTestProvider client={client}>{children}</ABTestProvider>
+      ),
+    },
+  );
+  const { exposureRef } = result.current;
+  await previous.assign('old', 'a');
+  expect(result.current.variantKey).toBe('a');
+  expect(result.current.exposureRef).toBe(exposureRef);
+
+  client = next.client;
+  rerender({ experimentKey: 'new' });
+  await next.assign('new', 'b');
+  expect(result.current.variantKey).toBe('b');
+  expect(result.current.exposureRef).toBe(exposureRef);
+});
+
+test('요소가 교체되면 이전 요소 대신 새 요소를 관찰한다', async () => {
+  const { client, assign } = createFakeClient();
+  const { rerender } = render(
+    <ABTestProvider client={client}>
+      <Experiment elementKey="first" />
+    </ABTestProvider>,
+  );
+  await assign('button', 'b');
+  const previousButton = screen.getByRole('button');
+
+  rerender(
+    <ABTestProvider client={client}>
+      <Experiment elementKey="second" />
+    </ABTestProvider>,
+  );
+  const button = screen.getByRole('button');
+  expect(button).not.toBe(previousButton);
+  expect(FakeIntersectionObserver.active.size).toBe(1);
+
+  showElement(previousButton, 1);
+  expect(client.trackExposure).not.toHaveBeenCalled();
+
+  showElement(button, 1);
+  expect(client.trackExposure.mock.calls).toEqual([['button']]);
+});
+
+test('요소가 떨어지면 관찰을 멈추고 다시 붙으면 새로 관찰한다', async () => {
+  const { client, assign } = createFakeClient();
+  const { rerender } = render(
+    <ABTestProvider client={client}>
+      <Experiment />
+    </ABTestProvider>,
+  );
+  await assign('button', 'b');
+
+  rerender(
+    <ABTestProvider client={client}>
+      <Experiment isAttached={false} />
+    </ABTestProvider>,
+  );
+  expect(FakeIntersectionObserver.active.size).toBe(0);
+
+  rerender(
+    <ABTestProvider client={client}>
+      <Experiment />
+    </ABTestProvider>,
+  );
+  expect(FakeIntersectionObserver.active.size).toBe(1);
+
+  showElement(screen.getByRole('button'), 1);
+  expect(client.trackExposure.mock.calls).toEqual([['button']]);
+});
+
+test('노출을 기록하면 관찰을 끝내고 다시 렌더링해도 관찰하지 않는다', async () => {
+  const { client, assign } = createFakeClient();
+  const app = () => (
+    <ABTestProvider client={client}>
+      <Experiment />
+    </ABTestProvider>
+  );
+  const { rerender } = render(app());
+  await assign('button', 'b');
+  const [observer] = FakeIntersectionObserver.active;
+  expect(observer?.options?.threshold).toBe(0.5);
+
+  showElement(screen.getByRole('button'), 1);
+  expect(client.trackExposure).toHaveBeenCalledTimes(1);
+  expect(FakeIntersectionObserver.active.size).toBe(0);
+
+  rerender(app());
+  expect(FakeIntersectionObserver.active.size).toBe(0);
+});
+
+test('IntersectionObserver가 없는 브라우저에서도 그룹을 돌려준다', async () => {
+  vi.stubGlobal('IntersectionObserver', undefined);
+  const { client, assign } = createFakeClient();
+  render(
+    <ABTestProvider client={client}>
+      <Experiment />
+    </ABTestProvider>,
+  );
+  await assign('button', 'b');
+
+  expect(getState()).toBe('b');
+  expect(client.trackExposure).not.toHaveBeenCalled();
 });
 
 test('StrictMode에서 실제 클라이언트로 노출을 한 번만 보낸다', async () => {
