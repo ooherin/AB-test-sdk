@@ -10,34 +10,34 @@ type PendingRequest = { eventIds: string[]; respond: (status: number) => void };
 let queue: EventQueue;
 let requests: PendingRequest[] = [];
 
-function addEvents(...eventIds: string[]): void {
+const addEvents = (...eventIds: string[]): void => {
   eventIds.forEach((eventId) => queue.add(createEvent(eventId)));
-}
+};
 
-function createEvent(eventId: string): ABTestEvent {
+const createEvent = (eventId: string): ABTestEvent => {
   return {
     eventId,
     type: 'conversion',
     name: 'reserved',
     occurredAt: '2026-01-01T00:00:00.000Z',
   };
-}
+};
 
-function createEventIds(count: number): string[] {
+const createEventIds = (count: number): string[] => {
   return Array.from({ length: count }, (_, index) => `event-${index}`);
-}
+};
 
-function getSentEventIds(): string[][] {
+const getSentEventIds = (): string[][] => {
   return requests.map(({ eventIds }) => eventIds);
-}
+};
 
-async function respond(requestIndex: number, status: number): Promise<void> {
+const respond = async (requestIndex: number, status: number): Promise<void> => {
   const request = requests[requestIndex];
   if (!request) throw new Error(`${requestIndex}번 요청이 없습니다.`);
 
   request.respond(status);
   await vi.advanceTimersByTimeAsync(0);
-}
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -45,9 +45,9 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>((_url, init) => {
-      const { events } = JSON.parse(String(init?.body)) as {
-        events: ABTestEvent[];
-      };
+      const { events }: { events: ABTestEvent[] } = JSON.parse(
+        String(init?.body),
+      );
 
       return new Promise((resolve) => {
         requests.push({
