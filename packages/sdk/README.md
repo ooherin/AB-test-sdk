@@ -40,19 +40,18 @@ pnpm --filter @ab-test/sdk pack
 
 1.0.0 전에는 쓰는 쪽 코드를 고쳐야 하는 변경도 minor를 올린다.
 
-릴리스 순서:
+새 버전은 `packages/sdk/package.json`의 `version`을 올려 `main`에 합치면 배포된다. SDK를 고치는 PR에서 함께 올려도 되고, 여러 PR을 모은 뒤 따로 올려도 된다.
 
-1. `packages/sdk/package.json`의 `version`을 올린다.
-2. `packages/sdk/CHANGELOG.md`에 바뀐 내용을 쓴다.
-3. 커밋해서 `main`에 합친다.
-4. 합친 커밋에 `sdk-v` 뒤에 버전을 붙인 태그를 만들어 올린다.
+GitHub Actions가 아직 배포하지 않은 버전인지 확인한 뒤 다음을 한다.
 
-```bash
-git tag sdk-v0.1.0
-git push origin sdk-v0.1.0
-```
+1. SDK를 검사하고 빌드한다. 실패하면 배포하지 않는다.
+2. 지난 배포 뒤에 합친 PR 중 SDK를 고친 것의 제목을 모아 `CHANGELOG.md`에 쌓는다.
+3. `sdk-v` 뒤에 버전을 붙인 태그와 Release를 만들고 tarball을 첨부한다.
 
-태그가 올라가면 GitHub Actions가 검사와 빌드를 한 뒤 Release를 만들고 tarball을 첨부한다. 태그와 `package.json`의 버전이 다르거나 같은 이름의 Release가 이미 있으면 실패한다. 올린 버전은 고치지 않고, 수정할 내용은 새 버전으로 낸다.
+- 변경 기록에는 `feat`, `fix`, `refactor` PR이 들어가고 `test`, `docs`, `chore` PR은 빠진다.
+- 직접 설명을 쓰고 싶으면 버전을 올릴 때 `CHANGELOG.md`에 `## 0.2.0`처럼 그 버전의 내용을 넣는다. 그러면 자동으로 만들지 않고 그대로 쓴다.
+- 실패한 배포는 Actions의 SDK Release에서 `Run workflow`로 다시 실행한다.
+- 올린 버전은 고치지 않고, 수정할 내용은 새 버전으로 낸다.
 
 ## Next.js App Router에서 쓰기
 
