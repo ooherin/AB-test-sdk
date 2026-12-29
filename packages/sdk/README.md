@@ -75,9 +75,9 @@ import { ABTestProvider } from '@ab-test/sdk/react';
 import type { ReactNode } from 'react';
 import { abTest } from './ab-test';
 
-export function AppABTestProvider({ children }: { children: ReactNode }) {
+export const AppABTestProvider = ({ children }: { children: ReactNode }) => {
   return <ABTestProvider client={abTest}>{children}</ABTestProvider>;
-}
+};
 ```
 
 `app/layout.tsx`의 `<body>` 안을 `<AppABTestProvider>`로 감싼다. Provider와 전환 기록에는 같은 `abTest`를 쓴다. 그다음 예약 버튼 문구를 실험한다.
@@ -91,22 +91,22 @@ import { abTest } from './ab-test';
 
 type Props = { reserve: () => Promise<{ ok: boolean }> };
 
-export function ReserveButton({ reserve }: Props) {
+export const ReserveButton = ({ reserve }: Props) => {
   const { variantKey, isLoading, exposureRef } = useExperiment(
     'reserve-button-copy',
   );
 
-  async function handleClick() {
+  const handleClick = async () => {
     const result = await reserve();
     if (result.ok) abTest.trackConversion('reservation_completed');
-  }
+  };
 
   return (
     <button ref={exposureRef} disabled={isLoading} onClick={handleClick}>
       {variantKey === 'seat-now' ? '지금 자리 잡기' : '예약하기'}
     </button>
   );
-}
+};
 ```
 
 - 전환은 버튼을 눌렀을 때가 아니라 서버가 예약을 저장했다고 응답한 뒤에 기록한다.
