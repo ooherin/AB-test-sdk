@@ -15,7 +15,6 @@ export type VariantResult = {
 };
 
 export type DailyResult = {
-  /** 한국 시간 기준 날짜. 예: 2026-12-29 */
   date: string;
   variantKey: string;
   exposureCount: number;
@@ -23,7 +22,6 @@ export type DailyResult = {
 };
 
 export type ExperimentResultsResponse = {
-  /** 모든 그룹이 목표 표본 수를 채웠는지. false면 화면에 유의성 판정을 표시하지 않는다. */
   isTargetSampleReached: boolean;
   variants: VariantResult[];
   daily: DailyResult[];
