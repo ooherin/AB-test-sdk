@@ -1,23 +1,10 @@
 'use client';
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
-import type { ABTestClient } from './client.js';
+import { useEffect, useState } from 'react';
+import type { ABTestClient } from '../client.js';
+import { useABTestClient } from './provider.js';
 
 const EXPOSURE_RATIO = 0.5;
-
-const ABTestContext = createContext<ABTestClient | null>(null);
-
-export type ABTestProviderProps = {
-  client: ABTestClient;
-  children?: ReactNode;
-};
 
 export type ExperimentResult = {
   variantKey: string | null;
@@ -31,27 +18,7 @@ type LoadedVariant = {
   variantKey: string | null;
 };
 
-export function ABTestProvider({
-  client,
-  children,
-}: ABTestProviderProps): ReactElement {
-  return (
-    <ABTestContext.Provider value={client}>{children}</ABTestContext.Provider>
-  );
-}
-
-function useABTestClient(): ABTestClient {
-  const client = useContext(ABTestContext);
-  if (!client) {
-    throw new Error(
-      `useExperiment 훅은 <ABTestProvider> 안에서만 쓸 수 있습니다.`,
-    );
-  }
-
-  return client;
-}
-
-export function useExperiment(experimentKey: string): ExperimentResult {
+export const useExperiment = (experimentKey: string): ExperimentResult => {
   const client = useABTestClient();
   const [loadedVariant, setLoadedVariant] = useState<LoadedVariant | null>(
     null,
@@ -61,6 +28,7 @@ export function useExperiment(experimentKey: string): ExperimentResult {
   const isLoading =
     loadedVariant?.client !== client ||
     loadedVariant.experimentKey !== experimentKey;
+
   const variantKey = isLoading ? null : loadedVariant.variantKey;
 
   useEffect(() => {
@@ -78,6 +46,7 @@ export function useExperiment(experimentKey: string): ExperimentResult {
     if (!element || variantKey === null) return;
     if (typeof IntersectionObserver === 'undefined') return;
 
+    /** @description 요소가 EXPOSURE_RATIO 이상이 노출되었을 때만 기록 */
     const observer = new IntersectionObserver(
       (entries) => {
         const isExposed = entries.some(
@@ -97,4 +66,4 @@ export function useExperiment(experimentKey: string): ExperimentResult {
   }, [client, experimentKey, variantKey, element]);
 
   return { variantKey, isLoading, exposureRef: setElement };
-}
+};

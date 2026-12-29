@@ -10,12 +10,16 @@ import { StrictMode } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { ABTestClient } from './index.js';
-import { createABTest } from './index.js';
-import { ABTestProvider, useExperiment } from './react.js';
+import type { ABTestClient } from '../index.js';
+import { createABTest } from '../index.js';
+import { ABTestProvider, useExperiment } from './index.js';
 
-class FakeIntersectionObserver {
+class FakeIntersectionObserver implements IntersectionObserver {
   static active = new Set<FakeIntersectionObserver>();
+  readonly root = null;
+  readonly rootMargin = '';
+  readonly scrollMargin = '';
+  readonly thresholds: readonly number[] = [];
   elements = new Set<Element>();
   callback: IntersectionObserverCallback;
   options: IntersectionObserverInit | undefined;
@@ -33,13 +37,21 @@ class FakeIntersectionObserver {
     FakeIntersectionObserver.active.add(this);
   }
 
+  unobserve(element: Element) {
+    this.elements.delete(element);
+  }
+
+  takeRecords(): IntersectionObserverEntry[] {
+    return [];
+  }
+
   disconnect() {
     this.elements.clear();
     FakeIntersectionObserver.active.delete(this);
   }
 }
 
-function showElement(element: Element, intersectionRatio: number): void {
+const showElement = (element: Element, intersectionRatio: number): void => {
   act(() => {
     for (const observer of [...FakeIntersectionObserver.active]) {
       if (!observer.elements.has(element)) continue;
@@ -50,37 +62,41 @@ function showElement(element: Element, intersectionRatio: number): void {
             target: element,
             isIntersecting: intersectionRatio > 0,
             intersectionRatio,
-          } as unknown as IntersectionObserverEntry,
+            boundingClientRect: element.getBoundingClientRect(),
+            intersectionRect: element.getBoundingClientRect(),
+            rootBounds: null,
+            time: 0,
+          },
         ],
-        observer as unknown as IntersectionObserver,
+        observer,
       );
     }
   });
-}
+};
 
 type Deferred = {
   promise: Promise<string | null>;
   resolve: (variantKey: string | null) => void;
 };
 
-function createDeferred(): Deferred {
+const createDeferred = (): Deferred => {
   let resolve: Deferred['resolve'] = () => {};
   const promise = new Promise<string | null>((resolvePromise) => {
     resolve = resolvePromise;
   });
 
   return { promise, resolve };
-}
+};
 
-function createFakeClient() {
+const createFakeClient = () => {
   const responses = new Map<string, Deferred>();
 
-  function getResponse(experimentKey: string): Deferred {
+  const getResponse = (experimentKey: string): Deferred => {
     const response = responses.get(experimentKey) ?? createDeferred();
     responses.set(experimentKey, response);
 
     return response;
-  }
+  };
 
   const client = {
     getVisitorId: vi.fn(() => 'visitor'),
@@ -91,14 +107,14 @@ function createFakeClient() {
     trackConversion: vi.fn(),
   } satisfies ABTestClient;
 
-  return {
-    client,
-    assign: (experimentKey: string, variantKey: string | null) =>
-      act(async () => getResponse(experimentKey).resolve(variantKey)),
+  const assign = (experimentKey: string, variantKey: string | null) => {
+    return act(async () => getResponse(experimentKey).resolve(variantKey));
   };
-}
 
-function Experiment({
+  return { client, assign };
+};
+
+const Experiment = ({
   experimentKey = 'button',
   isAttached = true,
   elementKey = 'first',
@@ -106,7 +122,7 @@ function Experiment({
   experimentKey?: string;
   isAttached?: boolean;
   elementKey?: string;
-}) {
+}) => {
   const { variantKey, isLoading, exposureRef } = useExperiment(experimentKey);
 
   return (
@@ -119,11 +135,11 @@ function Experiment({
       )}
     </>
   );
-}
+};
 
-function getState(): string | null {
+const getState = (): string | null => {
   return screen.getByTestId('state').textContent;
-}
+};
 
 beforeEach(() => {
   FakeIntersectionObserver.active.clear();
