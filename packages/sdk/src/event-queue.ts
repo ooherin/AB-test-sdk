@@ -1,4 +1,4 @@
-import { postJson } from './utils/request.js';
+import { request } from './utils/request.js';
 
 export type ABTestEvent = { eventId: string; occurredAt: string } & (
   | { type: 'exposure'; experimentKey: string }
@@ -36,7 +36,7 @@ export const createEventQueue = (options: {
     batch: QueuedEvent[],
   ): Promise<{ shouldRetry: boolean }> => {
     try {
-      return await postJson(
+      return await request.post(
         `${options.apiUrl}/events`,
         {
           visitorId: options.getVisitorId(),
