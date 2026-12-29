@@ -1,6 +1,6 @@
 # A/B 테스트 플랫폼
 
-지금은 초기 환경만 구성되어 있다. 서비스 화면, 비즈니스 로직, SDK, 배포는 아직 없다.
+지금은 초기 환경과 브라우저용 SDK만 있다. 서비스 화면, 비즈니스 로직, 배포는 아직 없다.
 
 ## 구조
 
@@ -10,6 +10,9 @@
 | `apps/demo`       | A/B 테스트를 적용할 샘플 사이트        | http://localhost:3101 |
 | `apps/api`        | 실험 관리, 그룹 할당, 이벤트 수집 서버 | http://localhost:4100 |
 | `packages/shared` | 공통 타입 및 유틸리티                  |                       |
+| `packages/sdk`    | 브라우저용 A/B 테스트 SDK              |                       |
+
+SDK를 다른 저장소에 설치하고 쓰는 방법은 [packages/sdk/README.md](./packages/sdk/README.md)에 있다.
 
 ## 처음 실행하기
 

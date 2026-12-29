@@ -1,0 +1,45 @@
+name: SDK Release
+
+on:
+  push:
+    tags: ['sdk-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: 태그와 package.json 버전 비교
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./packages/sdk/package.json').version")"
+          if [ "$TAG" != "sdk-v$version" ]; then
+            echo "::error::태그는 $TAG 인데 packages/sdk/package.json의 버전은 $version 입니다."
+            exit 1
+          fi
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ab-test/sdk lint
+      - run: pnpm --filter @ab-test/sdk typecheck
+      - run: pnpm --filter @ab-test/sdk test
+      - run: pnpm --filter @ab-test/sdk build
+      - run: pnpm --filter @ab-test/sdk pack --pack-destination "$RUNNER_TEMP/sdk"
+      - name: GitHub Release에 tarball 첨부
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" "$RUNNER_TEMP"/sdk/*.tgz \
+            --verify-tag \
+            --latest=false \
+            --title "$TAG" \
+            --notes "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/packages/sdk/CHANGELOG.md"
