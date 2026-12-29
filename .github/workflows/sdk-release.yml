@@ -1,45 +1,77 @@
 name: SDK Release
 
+# packages/sdk/package.json의 버전이 새 버전이면 배포한다.
 on:
   push:
-    tags: ['sdk-v*']
+    branches: [main]
+    paths: ['packages/sdk/package.json']
+  workflow_dispatch:
 
 permissions:
   contents: write
+  pull-requests: read
+
+concurrency:
+  group: sdk-release
 
 jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
-      - name: 태그와 package.json 버전 비교
-        env:
-          TAG: ${{ github.ref_name }}
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: 아직 배포하지 않은 버전인지 확인
+        id: version
         run: |
           version="$(node -p "require('./packages/sdk/package.json').version")"
-          if [ "$TAG" != "sdk-v$version" ]; then
-            echo "::error::태그는 $TAG 인데 packages/sdk/package.json의 버전은 $version 입니다."
-            exit 1
-          fi
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+          released="$(gh release list --limit 1000 --json tagName --jq "any(.[]; .tagName == \"sdk-v$version\")")"
+          echo "version=$version, released=$released"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "released=$released" >> "$GITHUB_OUTPUT"
+      - if: steps.version.outputs.released == 'false'
+        uses: pnpm/action-setup@v6
+      - if: steps.version.outputs.released == 'false'
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @ab-test/sdk lint
-      - run: pnpm --filter @ab-test/sdk typecheck
-      - run: pnpm --filter @ab-test/sdk test
-      - run: pnpm --filter @ab-test/sdk build
-      - run: pnpm --filter @ab-test/sdk pack --pack-destination "$RUNNER_TEMP/sdk"
-      - name: GitHub Release에 tarball 첨부
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+      - name: 검사하고 tarball 만들기
+        if: steps.version.outputs.released == 'false'
         run: |
-          gh release create "$TAG" "$RUNNER_TEMP"/sdk/*.tgz \
+          pnpm install --frozen-lockfile
+          pnpm --filter @ab-test/sdk lint
+          pnpm --filter @ab-test/sdk typecheck
+          pnpm --filter @ab-test/sdk test
+          pnpm --filter @ab-test/sdk build
+          pnpm --filter @ab-test/sdk pack --pack-destination "$RUNNER_TEMP/sdk"
+      - name: 변경 기록을 쌓고 태그 올리기
+        if: steps.version.outputs.released == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node scripts/update-sdk-changelog.ts "$VERSION" "$RUNNER_TEMP/notes.md"
+          pnpm exec prettier --write packages/sdk/CHANGELOG.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git diff --quiet; then
+            git commit -am "SDK $VERSION 변경 기록 추가"
+          fi
+          if ! git rev-parse -q --verify "refs/tags/sdk-v$VERSION"; then
+            git tag "sdk-v$VERSION"
+            git push --atomic origin HEAD:main "sdk-v$VERSION"
+          fi
+      - name: GitHub Release에 tarball 첨부
+        if: steps.version.outputs.released == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "sdk-v$VERSION" "$RUNNER_TEMP"/sdk/*.tgz \
             --verify-tag \
             --latest=false \
-            --title "$TAG" \
-            --notes "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/packages/sdk/CHANGELOG.md"
+            --title "sdk-v$VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md"
