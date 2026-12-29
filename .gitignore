@@ -1,0 +1,12 @@
+node_modules
+dist
+.next
+*.tsbuildinfo
+next-env.d.ts
+apps/api/src/generated
+.env*
+!.env.example
+playwright-report
+test-results
+.DS_Store
+*.tgz
