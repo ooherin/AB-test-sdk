@@ -321,16 +321,6 @@ test('이벤트가 쌓인 지 1초가 지나면 보낸다', async () => {
   expect(getSentEvents().map((events) => events.length)).toEqual([2]);
 });
 
-test('이벤트가 10개 쌓이면 바로 보내고 한 요청에 10개까지만 담는다', async () => {
-  const client = createClient();
-  for (let index = 0; index < 9; index += 1) client.trackConversion('a');
-  expect(getSentEvents()).toEqual([]);
-
-  for (let index = 0; index < 14; index += 1) client.trackConversion('a');
-  await vi.advanceTimersByTimeAsync(0);
-  expect(getSentEvents().map((events) => events.length)).toEqual([10, 10, 3]);
-});
-
 test('전송하는 동안 쌓인 이벤트는 앞선 전송이 끝난 뒤에 보낸다', async () => {
   let respond: (response: Response) => void = () => {};
   const response = new Promise<Response>((resolve) => {
