@@ -1,4 +1,4 @@
-import { postJson } from './utils/request.js';
+import { request } from './utils/request.js';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null;
@@ -33,7 +33,7 @@ export const requestVariant = (options: {
 }): Promise<string | null> => {
   const { apiUrl, timeoutMs, visitorId, experimentKey } = options;
 
-  return postJson(
+  return request.post(
     `${apiUrl}/assignments`,
     { visitorId, experimentKeys: [experimentKey] },
     { timeoutMs },

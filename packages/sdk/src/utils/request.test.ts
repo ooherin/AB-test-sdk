@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { postJson } from './request.js';
+import { request } from './request.js';
 
 const URL = 'http://api.test/events';
 const fetchMock = vi.fn<typeof fetch>();
@@ -34,16 +34,16 @@ test('응답 본문을 읽는 도중에도 제한 시간이 지나면 취소한�
   });
   const readResponse = vi.fn((response: Response) => response.json());
   const onRejected = vi.fn();
-  const request = postJson(URL, {}, { timeoutMs: 300 }, readResponse).catch(
-    onRejected,
-  );
+  const pendingPost = request
+    .post(URL, {}, { timeoutMs: 300 }, readResponse)
+    .catch(onRejected);
 
   await vi.advanceTimersByTimeAsync(299);
   expect(readResponse).toHaveBeenCalledTimes(1);
   expect(onRejected).not.toHaveBeenCalled();
 
   await vi.advanceTimersByTimeAsync(1);
-  await request;
+  await pendingPost;
   expect(onRejected).toHaveBeenCalledWith(
     expect.objectContaining({ name: 'AbortError' }),
   );
@@ -54,7 +54,9 @@ test('응답을 다 읽으면 타이머를 정리하고 나중에 취소하지 �
   fetchMock.mockResolvedValueOnce(Response.json({ ok: true }));
 
   expect(
-    await postJson(URL, {}, { timeoutMs: 300 }, (response) => response.json()),
+    await request.post(URL, {}, { timeoutMs: 300 }, (response) =>
+      response.json(),
+    ),
   ).toEqual({ ok: true });
   expect(vi.getTimerCount()).toBe(0);
 
@@ -66,9 +68,9 @@ test('네트워크 오류를 그대로 전달하고 타이머를 정리한다', 
   const error = new TypeError('실패');
   fetchMock.mockRejectedValueOnce(error);
 
-  await expect(postJson(URL, {}, { timeoutMs: 300 }, () => null)).rejects.toBe(
-    error,
-  );
+  await expect(
+    request.post(URL, {}, { timeoutMs: 300 }, () => null),
+  ).rejects.toBe(error);
   expect(vi.getTimerCount()).toBe(0);
 });
 
@@ -77,7 +79,7 @@ test('응답을 읽다가 난 오류를 그대로 전달하고 타이머를 정�
   fetchMock.mockResolvedValueOnce(new Response(null));
 
   await expect(
-    postJson(URL, {}, { timeoutMs: 300 }, () => {
+    request.post(URL, {}, { timeoutMs: 300 }, () => {
       throw error;
     }),
   ).rejects.toBe(error);
@@ -86,7 +88,7 @@ test('응답을 읽다가 난 오류를 그대로 전달하고 타이머를 정�
 
 test('본문을 JSON으로 POST하고 keepalive를 전달한다', async () => {
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 202 }));
-  await postJson(
+  await request.post(
     URL,
     { name: '예약' },
     { timeoutMs: 300, keepalive: true },

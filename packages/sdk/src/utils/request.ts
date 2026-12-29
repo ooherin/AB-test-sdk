@@ -1,4 +1,4 @@
-export const postJson = async <Result>(
+const post = async <Result>(
   url: string,
   body: unknown,
   options: { timeoutMs: number; keepalive?: boolean },
@@ -21,3 +21,5 @@ export const postJson = async <Result>(
     clearTimeout(timer);
   }
 };
+
+export const request = { post };
