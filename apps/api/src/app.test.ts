@@ -22,6 +22,7 @@ const requestHealth = async (
       pauseExperiment: vi.fn(),
       completeExperiment: vi.fn(),
     },
+    assignmentService: { getAssignments: vi.fn() },
   });
   const listening = await new Promise<Server>((resolve) => {
     const started = app.listen(0, () => resolve(started));

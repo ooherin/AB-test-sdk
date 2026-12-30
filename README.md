@@ -38,12 +38,28 @@ http://localhost:4100/health 가 `{"status":"ok","database":"ok"}`를 응답하�
 | `pnpm build`                          | 전체 빌드                                          |
 | `pnpm --filter @ab-test/api... build` | 앱 하나와 그 앱이 쓰는 패키지만 빌드               |
 | `pnpm check`                          | 포맷, 린트, 타입, 단위 테스트, 빌드 확인           |
+| `pnpm test:db`                        | 실제 PostgreSQL로 API 테스트 실행                  |
 | `pnpm test:e2e`                       | 빌드된 앱을 띄워 Playwright 테스트 실행            |
 | `pnpm db:up`, `pnpm db:down`          | 로컬 PostgreSQL 켜기, 끄기 (데이터는 남는다)       |
 | `pnpm db:migrate`                     | `schema.prisma` 변경으로 마이그레이션 생성 및 적용 |
 | `pnpm db:generate`                    | Prisma Client 다시 생성                            |
 
+`pnpm test:db`는 `pnpm db:up` 뒤에 실행한다. 개발 데이터를 건드리지 않도록 `ab_test_test` 데이터베이스를 따로 만들어 쓴다.
+
 `pnpm test:e2e`는 `pnpm db:up`과 `pnpm build` 뒤에 실행한다. 처음 한 번은 `pnpm exec playwright install chromium`이 필요하다.
+
+## 그룹 할당
+
+`POST /assignments`에 방문자 ID와 실험 키를 보내면 실험마다 그룹을 응답한다.
+
+| 실험 상태  | 응답                                                            |
+| ---------- | --------------------------------------------------------------- |
+| 실행 중    | 배정한 그룹. 참여 비율에 들지 않은 방문자는 `null`              |
+| 초안, 중단 | `null`. 중단한 실험을 다시 시작하면 방문자는 원래 그룹을 받는다 |
+| 종료       | 모든 방문자에게 승리 그룹                                       |
+| 없는 실험  | `null`                                                          |
+
+그룹은 방문자 ID와 실험 키의 해시로 정하고 처음 배정할 때 저장한다. 동시에 요청해도 같은 그룹이 나온다.
 
 ## 환경변수
 
@@ -68,4 +84,4 @@ http://localhost:4100/health 가 `{"status":"ok","database":"ok"}`를 응답하�
 - **CORS**: 허용할 출처를 환경변수로 받아 환경마다 코드 수정 없이 바꾼다.
 - **`GET /health`**: 데이터베이스에 `SELECT 1`을 보내 확인하고, 실패하면 503을 응답한다.
 - **`AGENTS.md`**: `next dev`가 AI 도구용 안내로 자동 생성한다. 지워도 다시 생기므로 그대로 커밋한다.
-- **CI**: GitHub Actions에서 `pnpm check`와 e2e 테스트만 실행한다. 배포 단계는 없다.
+- **CI**: GitHub Actions에서 `pnpm check`, DB 테스트, e2e 테스트만 실행한다. 배포 단계는 없다.

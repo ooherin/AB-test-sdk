@@ -62,6 +62,7 @@ const request = async (
     corsOrigins: [],
     checkDatabase: async () => 1,
     experimentService,
+    assignmentService: { getAssignments: vi.fn() },
   });
   const listening = await new Promise<Server>((resolve) => {
     const started = app.listen(0, () => resolve(started));

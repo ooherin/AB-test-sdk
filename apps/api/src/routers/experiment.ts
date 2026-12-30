@@ -9,16 +9,10 @@ import {
 import { Router } from 'express';
 import { z } from 'zod';
 import type { ExperimentService } from '../services/types.js';
+import { keySchema } from './key-schema.js';
 
 const MAX_INT = 2_147_483_647;
 
-const keySchema = z
-  .string()
-  .max(100)
-  .regex(
-    /^[a-z0-9]+(-[a-z0-9]+)*$/,
-    '영문 소문자, 숫자, 하이픈만 쓸 수 있습니다.',
-  );
 const nameSchema = z.string().trim().min(1).max(100);
 
 const variantSchema = z.object({
