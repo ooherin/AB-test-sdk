@@ -2,19 +2,22 @@ import type { HealthResponse } from '@ab-test/shared';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import { handleError } from './middlewares/handle-error.js';
+import { createAssignmentRouter } from './routers/assignment.js';
 import { createExperimentRouter } from './routers/experiment.js';
-import type { ExperimentService } from './services/types.js';
+import type { AssignmentService, ExperimentService } from './services/types.js';
 
 type AppOptions = {
   corsOrigins: string[];
   checkDatabase: () => Promise<unknown>;
   experimentService: ExperimentService;
+  assignmentService: AssignmentService;
 };
 
 export const createApp = ({
   corsOrigins,
   checkDatabase,
   experimentService,
+  assignmentService,
 }: AppOptions): Express => {
   const app = express();
 
@@ -34,6 +37,7 @@ export const createApp = ({
   });
 
   app.use('/experiments', createExperimentRouter(experimentService));
+  app.use('/assignments', createAssignmentRouter(assignmentService));
   app.use(handleError);
 
   return app;

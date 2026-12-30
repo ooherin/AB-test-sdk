@@ -23,5 +23,6 @@ jobs:
       - run: for app in api dashboard demo; do cp "apps/$app/.env.example" "apps/$app/.env"; done
       - run: pnpm check
       - run: pnpm db:up
+      - run: pnpm test:db
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
